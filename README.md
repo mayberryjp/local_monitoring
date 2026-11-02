@@ -55,6 +55,7 @@ when the aggregate endpoint is called.
 | `POST` | `/actions/add-status-page-monitor` | Add one existing Uptime Kuma monitor to the configured status page (JSON body `{"monitor_id": ...}`). |
 | `POST` | `/actions/clear-heartbeats` | Clear heartbeat history and aggregate uptime statistics for every Uptime Kuma v2 monitor; monitor definitions are retained. |
 | `POST` | `/actions/reload-local-dns` | Refresh every Mirenai local DNS zone concurrently, including disabled zones, and report failures after all requests finish. |
+| `POST` | `/actions/purge-stale-allows` | Purge Sando allows whose latest tagged flow activity was over 30 days ago; returns `deleted_count`. |
 | `POST` | `/actions/redeploy-compose` | Pull and redeploy the Portainer Git stack mapped to a container (JSON body `{"container": ...}`); does not force image pulling. |
 | `POST` | `/actions/delete-monitor` | Delete one additional Uptime Kuma v2 monitor (JSON body `{"name": ...}`). |
 | `POST` | `/actions/start-container` | Start one stopped container (JSON body `{"name": ...}`). |
@@ -67,9 +68,9 @@ key. Individual check endpoints return `503` with a JSON error envelope when the
 downstream is unreachable or unconfigured.
 
 All three tabs share the same app header and toolbar. **Clear all monitor
-heartbeats**, **check for container updates**, and **reload local DNS** are available on every tab;
+heartbeats**, **check for container updates**, **reload local DNS**, and **purge allows > 30 days** are available on every tab;
 **refresh** reloads the current tab's data. Global action results and errors appear
-below the navigation, and clearing heartbeats requires confirmation.
+below the navigation, and clearing heartbeats or purging allows requires confirmation.
 The header also displays the application version in small text beside the app name.
 
 **Reload local DNS** requires `MIRENAI_BASE_URL` (for example, `http://mirenai:8000`).
@@ -78,6 +79,13 @@ It fetches all zones using Mirenai's unpaginated `GET /local-zones`, calls
 then reloads the zone list. The button stays disabled until all requests finish and
 reports how many zones refreshed and how many failed. This refreshes local records,
 not Mirenai's DNS cache or blocklists.
+
+**Purge allows > 30 days** requires `SANDO_API_BASE_URL` (for example,
+`http://sando:8044`) in your deployment's environment. It calls Sando's
+`DELETE /api/ignorelist/stale` without a body and reports the deleted count.
+Deploy a Sando version containing commit `91e9748` or newer. Sando determines
+staleness from the latest tagged flow activity, not the allow entry's creation
+date; entries without matching flow history are retained. Deletion is permanent.
 
 Use the **Containers** navigation link to manage containers without adding the full
 inventory to the monitoring page. Restart, redeploy, and delete require confirmation.
@@ -167,6 +175,7 @@ All configuration is via environment variables, set in `docker-compose.yml`.
 | `WEBDAV_RECENT_HOURS` | `24` | File is "recent" if modified within this many hours. |
 | `DOCKER_UPDATER_BASE_URL` | — | Base URL of docker-updater, e.g. `http://docker-updater:9090`. |
 | `MIRENAI_BASE_URL` | — | Mirenai API base URL for **reload local DNS**, e.g. `http://mirenai:8000`. |
+| `SANDO_API_BASE_URL` | — | Sando backend API base URL for **purge allows > 30 days**, e.g. `http://sando:8044`. |
 | `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker socket for the container count. |
 | `PORTAINER_API_KEY` | — | Portainer API access token sent using `X-API-Key`; required for Compose stack lookup and redeploy. |
 | `DOCKER_COMPOSE` | — | GitHub Compose source URL including its site directory, e.g. `https://github.com/mayberryjp/dockercompose/house` or `/farm`. |

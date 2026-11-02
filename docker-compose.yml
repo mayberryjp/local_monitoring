@@ -23,6 +23,7 @@ services:
 
       # Mirenai local DNS zone refresh action
       MIRENAI_BASE_URL: ""
+      SANDO_API_BASE_URL: ""
 
       # 4) Docker running/stopped container count
       DOCKER_HOST: unix:///var/run/docker.sock

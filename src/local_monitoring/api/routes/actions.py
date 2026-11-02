@@ -16,6 +16,7 @@ from local_monitoring.domain import (
     local_dns,
     ping_monitors,
     portainer_stacks,
+    sando,
     status_page_monitors,
     uptime_kuma_v2,
 )
@@ -54,6 +55,10 @@ def register_action_routes(app: Bottle) -> None:
     @app.post("/actions/reload-local-dns")
     def reload_local_dns() -> dict[str, Any]:
         return _run(local_dns.refresh_all)
+
+    @app.post("/actions/purge-stale-allows")
+    def purge_stale_allows() -> dict[str, Any]:
+        return _run(sando.purge_stale_allows)
 
     @app.post("/actions/update-all")
     def update_all() -> dict[str, Any]:

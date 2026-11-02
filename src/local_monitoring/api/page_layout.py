@@ -55,6 +55,7 @@ _HEADER = """
       <button id="clear-all-heartbeats" class="danger" type="button">clear all monitor heartbeats</button>
       <button id="check-updates" type="button">check for container updates</button>
       <button id="reload-local-dns" type="button">reload local DNS</button>
+      <button id="purge-stale-allows" class="danger" type="button">purge allows &gt; 30 days</button>
       <button id="refresh" type="button">refresh</button>
     </div>
   </header>
@@ -73,6 +74,7 @@ _SCRIPT = """
     var clearButton = document.getElementById("clear-all-heartbeats");
     var checkButton = document.getElementById("check-updates");
     var dnsButton = document.getElementById("reload-local-dns");
+    var purgeButton = document.getElementById("purge-stale-allows");
 
     function run(button, url, working, fallback, suffix, refreshAfter) {
       if (button.disabled) return;
@@ -114,6 +116,12 @@ _SCRIPT = """
     dnsButton.addEventListener("click", function () {
       run(dnsButton, "/actions/reload-local-dns", "reloading DNS...",
           "local DNS zones refreshed", "", false);
+    });
+    purgeButton.addEventListener("click", function () {
+      if (purgeButton.disabled) return;
+      if (!window.confirm("Permanently purge Sando allows whose latest tagged flow activity was over 30 days ago?")) return;
+      run(purgeButton, "/actions/purge-stale-allows", "purging allows...",
+          "stale Sando allows purged", "", false);
     });
   })();
 </script>

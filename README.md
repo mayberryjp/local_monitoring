@@ -83,6 +83,8 @@ not Mirenai's DNS cache or blocklists.
 **Purge allows > 30 days** requires `SANDO_API_BASE_URL` (for example,
 `http://sando:8044`) in your deployment's environment. It calls Sando's
 `DELETE /api/ignorelist/stale` without a body and reports the deleted count.
+The purge has a separate 120-second read timeout, configurable with
+`SANDO_TIMEOUT_SECONDS`; its connection timeout still uses `HTTP_TIMEOUT_SECONDS`.
 Deploy a Sando version containing commit `91e9748` or newer. Sando determines
 staleness from the latest tagged flow activity, not the allow entry's creation
 date; entries without matching flow history are retained. Deletion is permanent.
@@ -165,7 +167,7 @@ All configuration is via environment variables, set in `docker-compose.yml`.
 | `API_LISTEN_ADDRESS` | `0.0.0.0` | Bind address. |
 | `API_PORT` | `8000` | Listen port. |
 | `LOG_LEVEL` | `INFO` | Log level. |
-| `HTTP_TIMEOUT_SECONDS` | `10` | Timeout for each downstream call. |
+| `HTTP_TIMEOUT_SECONDS` | `10` | Timeout for downstream calls; Sando uses this only for connecting. |
 | `TZ` | `America/New_York` | Container time zone (authoritative for timestamps). |
 | `UPTIME_KUMA_BASE_URL` | — | Base URL of Uptime Kuma, e.g. `http://uptime-kuma:3001`. |
 | `UPTIME_KUMA_SLUG` | — | Status-page slug or full status-page URL (the final `/status/<slug>` segment is used). |
@@ -176,6 +178,7 @@ All configuration is via environment variables, set in `docker-compose.yml`.
 | `DOCKER_UPDATER_BASE_URL` | — | Base URL of docker-updater, e.g. `http://docker-updater:9090`. |
 | `MIRENAI_BASE_URL` | — | Mirenai API base URL for **reload local DNS**, e.g. `http://mirenai:8000`. |
 | `SANDO_API_BASE_URL` | — | Sando backend API base URL for **purge allows > 30 days**, e.g. `http://sando:8044`. |
+| `SANDO_TIMEOUT_SECONDS` | `120` | Read timeout in seconds for the Sando stale-allow purge; must be positive and finite. |
 | `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker socket for the container count. |
 | `PORTAINER_API_KEY` | — | Portainer API access token sent using `X-API-Key`; required for Compose stack lookup and redeploy. |
 | `DOCKER_COMPOSE` | — | GitHub Compose source URL including its site directory, e.g. `https://github.com/mayberryjp/dockercompose/house` or `/farm`. |

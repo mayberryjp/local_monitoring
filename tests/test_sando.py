@@ -7,9 +7,10 @@ from typing import Any
 
 import pytest
 import requests
+from pydantic import ValidationError
 from webtest import TestApp
 
-from local_monitoring.config import settings
+from local_monitoring.config import Settings, settings
 from local_monitoring.domain import sando
 
 
@@ -19,13 +20,16 @@ def configure_sando(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("deleted_count", [0, 4])
+@pytest.mark.parametrize("read_timeout", [120.0, 300.0])
 def test_purge_calls_sando_stale_route(
-    client: TestApp, monkeypatch: pytest.MonkeyPatch, deleted_count: int
+    client: TestApp, monkeypatch: pytest.MonkeyPatch, deleted_count: int, read_timeout: float
 ) -> None:
+    monkeypatch.setattr(settings, "http_timeout_seconds", 10.0)
+    monkeypatch.setattr(settings, "sando_timeout_seconds", read_timeout)
     calls: list[str] = []
 
-    def upstream(url: str, *, timeout: float) -> requests.Response:
-        assert timeout == settings.http_timeout_seconds
+    def upstream(url: str, *, timeout: tuple[float, float]) -> requests.Response:
+        assert timeout == (10.0, read_timeout)
         calls.append(url)
         response = requests.Response()
         response.status_code = 200
@@ -43,6 +47,22 @@ def test_purge_calls_sando_stale_route(
         "message": f"Sando: {deleted_count} allows with last activity over 30 days ago purged",
         "deleted_count": deleted_count,
     }
+
+
+def test_sando_timeout_default_and_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SANDO_TIMEOUT_SECONDS", raising=False)
+    assert Settings().sando_timeout_seconds == 120.0
+    monkeypatch.setenv("SANDO_TIMEOUT_SECONDS", "240")
+    assert Settings().sando_timeout_seconds == 240.0
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "invalid"])
+def test_sando_timeout_rejects_invalid_values(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("SANDO_TIMEOUT_SECONDS", value)
+    with pytest.raises(ValidationError, match="SANDO_TIMEOUT_SECONDS"):
+        Settings()
 
 
 @pytest.mark.parametrize(

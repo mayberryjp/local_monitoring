@@ -23,7 +23,10 @@ services:
 
       # Mirenai local DNS zone refresh action
       MIRENAI_BASE_URL: ""
+
+      # Sando stale-allow purge action (read timeout in seconds)
       SANDO_API_BASE_URL: ""
+      SANDO_TIMEOUT_SECONDS: "120"
 
       # 4) Docker running/stopped container count
       DOCKER_HOST: unix:///var/run/docker.sock

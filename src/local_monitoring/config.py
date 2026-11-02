@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     mirenai_base_url: str = Field("", validation_alias="MIRENAI_BASE_URL")
 
     sando_api_base_url: str = Field("", validation_alias="SANDO_API_BASE_URL")
+    sando_timeout_seconds: float = Field(
+        120.0, gt=0, allow_inf_nan=False, validation_alias="SANDO_TIMEOUT_SECONDS"
+    )
 
     # Docker socket for the running/stopped container count.
     docker_host: str = Field("unix:///var/run/docker.sock", validation_alias="DOCKER_HOST")

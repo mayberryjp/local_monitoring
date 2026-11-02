@@ -15,7 +15,9 @@ def purge_stale_allows() -> dict[str, Any]:
         raise CheckError("not_configured", "Sando is not configured; set SANDO_API_BASE_URL")
     url = f"{settings.sando_api_base_url.rstrip('/')}/api/ignorelist/stale"
     try:
-        resp = requests.delete(url, timeout=settings.http_timeout_seconds)
+        resp = requests.delete(
+            url, timeout=(settings.http_timeout_seconds, settings.sando_timeout_seconds)
+        )
     except requests.RequestException as exc:
         raise CheckError("upstream_unreachable", "Sando request failed", str(exc)) from exc
     if resp.status_code != 200:

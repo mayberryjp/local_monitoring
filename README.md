@@ -70,7 +70,8 @@ downstream is unreachable or unconfigured.
 All three tabs share the same app header and toolbar. **Clear all monitor
 heartbeats**, **check for container updates**, **reload local DNS**, and **purge allows > 30 days** are available on every tab;
 **refresh** reloads the current tab's data. Global action results and errors appear
-below the navigation, and clearing heartbeats or purging allows requires confirmation.
+below the navigation. Clearing heartbeats requires confirmation; purging allows
+starts immediately without a confirmation popup.
 The header also displays the application version in small text beside the app name.
 
 **Reload local DNS** requires `MIRENAI_BASE_URL` (for example, `http://mirenai:8000`).

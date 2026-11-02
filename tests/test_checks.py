@@ -77,7 +77,15 @@ def test_pages_share_header_toolbar_and_layout(client: TestApp) -> None:
         assert '"/actions/reload-local-dns"' in page
         assert '"/actions/purge-stale-allows"' in page
         assert "purge allows &gt; 30 days" in page
-        assert "Permanently purge Sando allows" in page
+        purge_handler = re.search(
+            r'purgeButton\.addEventListener\("click", function \(\) \{(.*?)\}\);',
+            page,
+            re.DOTALL,
+        )
+        assert purge_handler is not None
+        assert "confirm" not in purge_handler[1]
+        assert 'run(purgeButton, "/actions/purge-stale-allows"' in purge_handler[1]
+        assert "if (purgeButton.disabled) return;" in purge_handler[1]
         assert "Monitor definitions will remain" in page
         assert ".wrap { max-width: 1100px;" in page
         assert "__PAGE_" not in page

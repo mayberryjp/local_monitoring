@@ -119,7 +119,6 @@ _SCRIPT = """
     });
     purgeButton.addEventListener("click", function () {
       if (purgeButton.disabled) return;
-      if (!window.confirm("Permanently purge Sando allows whose latest tagged flow activity was over 30 days ago?")) return;
       run(purgeButton, "/actions/purge-stale-allows", "purging allows...",
           "stale Sando allows purged", "", false);
     });

@@ -55,6 +55,7 @@ when the aggregate endpoint is called.
 | `POST` | `/actions/add-status-page-monitor` | Add one existing Uptime Kuma monitor to the configured status page (JSON body `{"monitor_id": ...}`). |
 | `POST` | `/actions/clear-heartbeats` | Clear heartbeat history and aggregate uptime statistics for every Uptime Kuma v2 monitor; monitor definitions are retained. |
 | `POST` | `/actions/reload-local-dns` | Refresh every Mirenai local DNS zone concurrently, including disabled zones, and report failures after all requests finish. |
+| `POST` | `/actions/clear-dns-cache` | Request a Mirenai DNS cache flush, applied on the DNS server's next refresh tick. |
 | `POST` | `/actions/purge-stale-allows` | Purge Sando allows whose latest tagged flow activity was over 30 days ago; returns `deleted_count`. |
 | `POST` | `/actions/redeploy-compose` | Pull and redeploy the Portainer Git stack mapped to a container (JSON body `{"container": ...}`); does not force image pulling. |
 | `POST` | `/actions/delete-monitor` | Delete one additional Uptime Kuma v2 monitor (JSON body `{"name": ...}`). |
@@ -68,7 +69,7 @@ key. Individual check endpoints return `503` with a JSON error envelope when the
 downstream is unreachable or unconfigured.
 
 All three tabs share the same app header and toolbar. **Clear all monitor
-heartbeats**, **check for container updates**, **reload local DNS**, and **purge allows > 30 days** are available on every tab;
+heartbeats**, **check for container updates**, **reload local DNS**, **clear DNS cache**, and **purge allows > 30 days** are available on every tab;
 **refresh** reloads the current tab's data. Global action results and errors appear
 below the navigation. Clearing heartbeats requires confirmation; purging allows
 starts immediately without a confirmation popup.
@@ -80,6 +81,13 @@ It fetches all zones using Mirenai's unpaginated `GET /local-zones`, calls
 then reloads the zone list. The button stays disabled until all requests finish and
 reports how many zones refreshed and how many failed. This refreshes local records,
 not Mirenai's DNS cache or blocklists.
+
+**Clear DNS cache** also requires `MIRENAI_BASE_URL`. It calls Mirenai's
+`POST /cache/flush` without a body and reports that the flush was requested.
+Mirenai clears the DNS answer cache on its next refresh tick, not synchronously
+with this response. The button stays disabled while the request is pending;
+request failures appear below the navigation. This does not refresh local zones
+or blocklists.
 
 **Purge allows > 30 days** requires `SANDO_API_BASE_URL` (for example,
 `http://sando:8044`) in your deployment's environment. It calls Sando's

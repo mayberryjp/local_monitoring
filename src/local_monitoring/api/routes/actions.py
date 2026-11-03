@@ -52,6 +52,10 @@ def _missing(field: str) -> dict[str, Any]:
 
 
 def register_action_routes(app: Bottle) -> None:
+    @app.post("/actions/clear-dns-cache")
+    def clear_dns_cache() -> dict[str, Any]:
+        return _run(local_dns.clear_cache)
+
     @app.post("/actions/reload-local-dns")
     def reload_local_dns() -> dict[str, Any]:
         return _run(local_dns.refresh_all)

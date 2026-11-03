@@ -55,6 +55,7 @@ _HEADER = """
       <button id="clear-all-heartbeats" class="danger" type="button">clear all monitor heartbeats</button>
       <button id="check-updates" type="button">check for container updates</button>
       <button id="reload-local-dns" type="button">reload local DNS</button>
+      <button id="clear-dns-cache" type="button">clear DNS cache</button>
       <button id="purge-stale-allows" class="danger" type="button">purge allows &gt; 30 days</button>
       <button id="refresh" type="button">refresh</button>
     </div>
@@ -74,6 +75,7 @@ _SCRIPT = """
     var clearButton = document.getElementById("clear-all-heartbeats");
     var checkButton = document.getElementById("check-updates");
     var dnsButton = document.getElementById("reload-local-dns");
+    var dnsCacheButton = document.getElementById("clear-dns-cache");
     var purgeButton = document.getElementById("purge-stale-allows");
 
     function run(button, url, working, fallback, suffix, refreshAfter) {
@@ -116,6 +118,10 @@ _SCRIPT = """
     dnsButton.addEventListener("click", function () {
       run(dnsButton, "/actions/reload-local-dns", "reloading DNS...",
           "local DNS zones refreshed", "", false);
+    });
+    dnsCacheButton.addEventListener("click", function () {
+      run(dnsCacheButton, "/actions/clear-dns-cache", "requesting cache flush...",
+          "Mirenai DNS cache flush requested", "", false);
     });
     purgeButton.addEventListener("click", function () {
       if (purgeButton.disabled) return;

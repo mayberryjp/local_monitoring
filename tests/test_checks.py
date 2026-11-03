@@ -67,7 +67,8 @@ def test_pages_share_header_toolbar_and_layout(client: TestApp) -> None:
     assert len({header[0] for header in headers if header is not None}) == 1
     for page in pages:
         for button in (
-            "clear-all-heartbeats", "check-updates", "reload-local-dns", "purge-stale-allows", "refresh"
+            "clear-all-heartbeats", "check-updates", "reload-local-dns", "clear-dns-cache",
+            "purge-stale-allows", "refresh"
         ):
             assert page.count(f'id="{button}"') == 1
         assert 'id="header-message" role="status"' in page
@@ -75,6 +76,8 @@ def test_pages_share_header_toolbar_and_layout(client: TestApp) -> None:
         assert '"/actions/clear-heartbeats"' in page
         assert '"/actions/check-updates"' in page
         assert '"/actions/reload-local-dns"' in page
+        assert 'id="clear-dns-cache" type="button">clear DNS cache</button>' in page
+        assert 'run(dnsCacheButton, "/actions/clear-dns-cache"' in page
         assert '"/actions/purge-stale-allows"' in page
         assert "purge allows &gt; 30 days" in page
         purge_handler = re.search(

@@ -1,4 +1,4 @@
-"""Tests for the shared local DNS reload action and Mirenai integration."""
+"""Tests for the shared local DNS actions and Mirenai integration."""
 
 from __future__ import annotations
 
@@ -17,6 +17,49 @@ from local_monitoring.domain import local_dns
 @pytest.fixture(autouse=True)
 def configure_mirenai(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "mirenai_base_url", "http://mirenai:8000/")
+
+
+def test_clear_cache_requests_mirenai_flush(
+    client: TestApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str, str]] = []
+
+    def upstream(method: str, url: str, *, timeout: float) -> requests.Response:
+        assert timeout == settings.http_timeout_seconds
+        calls.append((method, url))
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b'{"status":"ok","requested_at":"2026-11-03T20:31:00Z"}'
+        return response
+
+    monkeypatch.setattr(local_dns.requests, "request", upstream)
+    assert client.post("/actions/clear-dns-cache").json == {
+        "status": "ok",
+        "message": "Mirenai DNS cache flush requested",
+    }
+    assert calls == [("POST", "http://mirenai:8000/cache/flush")]
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (502, b"bad gateway"),
+        (200, b"not JSON"),
+        (200, b"[]"),
+        (200, b'{"status":"error","error":"failed"}'),
+        (200, b"{}"),
+    ],
+)
+def test_clear_cache_rejects_invalid_upstream_responses(
+    client: TestApp, monkeypatch: pytest.MonkeyPatch, status: int, body: bytes
+) -> None:
+    response = requests.Response()
+    response.status_code = status
+    response._content = body
+    monkeypatch.setattr(local_dns.requests, "request", lambda *a, **kw: response)
+    result = client.post("/actions/clear-dns-cache", status=503).json
+    assert result["status"] == "error"
+    assert result["code"] == "upstream_error"
 
 
 def test_reload_refreshes_all_zones_concurrently_and_reloads_list(
@@ -112,19 +155,25 @@ def test_reload_rejects_invalid_upstream_responses(
     assert result["code"] == "upstream_error"
 
 
-def test_reload_unreachable(client: TestApp, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("action", ["reload-local-dns", "clear-dns-cache"])
+def test_dns_action_unreachable(
+    client: TestApp, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
     def unreachable(*args: Any, **kwargs: Any) -> requests.Response:
         raise requests.Timeout("timed out")
 
     monkeypatch.setattr(local_dns.requests, "request", unreachable)
-    result = client.post("/actions/reload-local-dns", status=503).json
+    result = client.post(f"/actions/{action}", status=503).json
     assert result["code"] == "upstream_unreachable"
     assert result["detail"] == "timed out"
 
 
-def test_reload_unconfigured(client: TestApp, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("action", ["reload-local-dns", "clear-dns-cache"])
+def test_dns_action_unconfigured(
+    client: TestApp, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
     monkeypatch.setattr(settings, "mirenai_base_url", "")
-    result = client.post("/actions/reload-local-dns", status=503).json
+    result = client.post(f"/actions/{action}", status=503).json
     assert result["code"] == "not_configured"
     assert "MIRENAI_BASE_URL" in result["error"]
 

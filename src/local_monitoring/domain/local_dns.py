@@ -1,4 +1,4 @@
-"""Refresh Mirenai's local DNS zones."""
+"""Refresh Mirenai's local DNS zones and request DNS cache flushes."""
 
 from __future__ import annotations
 
@@ -49,6 +49,15 @@ def _refresh_zone(zone_id: int) -> str | None:
         detail = f": {exc.detail}" if exc.detail else ""
         return f"zone {zone_id}: {exc.message}{detail}"
     return None
+
+
+def clear_cache() -> dict[str, Any]:
+    """Queue a cache flush for Mirenai's next DNS server refresh tick."""
+    if not settings.mirenai_base_url:
+        raise CheckError("not_configured", "Mirenai is not configured; set MIRENAI_BASE_URL")
+
+    _request("POST", "/cache/flush")
+    return {"message": "Mirenai DNS cache flush requested"}
 
 
 def refresh_all() -> dict[str, Any]:

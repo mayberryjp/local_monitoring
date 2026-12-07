@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import requests
-
 from local_monitoring.config import settings
 from local_monitoring.domain import uptime_kuma_v2
 from local_monitoring.domain.errors import CheckError
@@ -94,19 +92,5 @@ def delete_monitor(name: str) -> dict[str, Any]:
     if match is None:
         raise CheckError("not_found", f"monitor {name!r} is not an additional monitor")
 
-    base = settings.uptime_kuma_v2_api_base_url.rstrip("/")
-    try:
-        resp = requests.delete(
-            f"{base}/v1/monitors/{match['id']}",
-            headers={"X-API-Key": settings.uptime_kuma_v2_api_key},
-            timeout=settings.http_timeout_seconds,
-        )
-    except requests.RequestException as exc:
-        raise CheckError(
-            "upstream_unreachable", "uptime-kuma-v2-api delete request failed", str(exc)
-        ) from exc
-    if resp.status_code != 200:
-        raise CheckError(
-            "upstream_error", f"uptime-kuma-v2-api delete returned HTTP {resp.status_code}"
-        )
+    uptime_kuma_v2.delete_monitor(match["id"])
     return {"deleted": target, "monitor_id": match["id"]}

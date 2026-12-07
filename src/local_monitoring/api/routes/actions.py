@@ -18,6 +18,7 @@ from local_monitoring.domain import (
     portainer_stacks,
     sando,
     status_page_monitors,
+    uptime_kuma,
     uptime_kuma_v2,
 )
 from local_monitoring.domain.errors import CheckError
@@ -137,6 +138,24 @@ def register_action_routes(app: Bottle) -> None:
         if not name:
             return _missing("name")
         return _run(lambda: additional_monitors.delete_monitor(name))
+
+    @app.post("/actions/delete-down-monitor")
+    def delete_down_monitor() -> dict[str, Any]:
+        monitor_id = _target("monitor_id")
+        if not monitor_id:
+            return _missing("monitor_id")
+        try:
+            parsed_monitor_id = int(monitor_id)
+            if parsed_monitor_id <= 0:
+                raise ValueError
+        except ValueError:
+            response.status = 400
+            return {
+                "status": "error",
+                "code": "invalid_request",
+                "error": "monitor_id must be a positive integer",
+            }
+        return _run(lambda: uptime_kuma.delete_down_monitor(parsed_monitor_id))
 
     @app.post("/actions/start-container")
     def start_container() -> dict[str, Any]:

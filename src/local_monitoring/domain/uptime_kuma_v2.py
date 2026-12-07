@@ -142,6 +142,27 @@ def create_monitor(payload: dict[str, Any]) -> dict[str, Any]:
     return {"monitor_id": monitor_id, "status_page": slug}
 
 
+def delete_monitor(monitor_id: int) -> None:
+    """Delete a monitor after the caller has validated its eligibility."""
+    base_url = settings.uptime_kuma_v2_api_base_url.rstrip("/")
+    if not base_url:
+        raise CheckError("not_configured", "uptime-kuma-v2-api is not configured")
+    try:
+        resp = requests.delete(
+            f"{base_url}/v1/monitors/{monitor_id}",
+            headers={"X-API-Key": settings.uptime_kuma_v2_api_key},
+            timeout=settings.http_timeout_seconds,
+        )
+    except requests.RequestException as exc:
+        raise CheckError(
+            "upstream_unreachable", "uptime-kuma-v2-api delete request failed", str(exc)
+        ) from exc
+    if resp.status_code != 200:
+        raise CheckError(
+            "upstream_error", f"uptime-kuma-v2-api delete returned HTTP {resp.status_code}"
+        )
+
+
 def clear_all_heartbeats() -> dict[str, Any]:
     """Clear heartbeat history and aggregate uptime statistics for all monitors."""
     base_url = settings.uptime_kuma_v2_api_base_url.rstrip("/")

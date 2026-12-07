@@ -113,7 +113,10 @@ _DASHBOARD_HTML = """<!doctype html>
     var REFRESH_MS = 300000;
     var LINKS = __LINKS_JSON__;
     var CARDS = [
-      { type: "Monitor", key: "uptime_kuma", list: "down_monitors", link: "kuma", note: "down" },
+      { type: "Monitor", key: "uptime_kuma", list: "down_monitor_details", link: "kuma", note: "down",
+        action: { url: "/actions/delete-down-monitor", label: "delete monitor",
+          field: "monitor_id", danger: true, confirm: true },
+        map: function (i) { return { issue: i.name, target: i.id }; } },
       { type: "Status page", key: "status_page_monitors", list: "unlisted_monitors", link: "kuma",
         note: "not on status page",
         action: { url: "/actions/add-status-page-monitor", label: "add to page", field: "monitor_id" },
@@ -237,7 +240,9 @@ _DASHBOARD_HTML = """<!doctype html>
           act += '<button class="' + cls + '" data-url="' + a.url +
             '" data-field="' + a.field +
             '" data-target="' + encodeURIComponent(mapped.target) +
-            '" data-label="' + escapeHtml(a.label) + '">' +
+            '" data-label="' + escapeHtml(a.label) + '"' +
+            (a.confirm ? ' data-confirm="' +
+              escapeHtml('Permanently delete monitor "' + mapped.issue + '" and its history?') + '"' : "") + '>' +
             escapeHtml(a.label) + "</button>";
         });
       }
@@ -298,6 +303,7 @@ _DASHBOARD_HTML = """<!doctype html>
       if (url.indexOf("redeploy-compose") >= 0) return "Git Compose redeploy requested for " + (d.container || target);
       if (url.indexOf("add-ping-monitor") >= 0) return "created monitor " + (d.created || target);
       if (url.indexOf("delete-monitor") >= 0) return "deleted monitor " + (d.deleted || target);
+      if (url.indexOf("delete-down-monitor") >= 0) return "deleted monitor " + (d.deleted || target);
       if (url.indexOf("delete-image") >= 0) return "removed image " + (d.removed || target);
       if (url.indexOf("start-container") >= 0) return "started " + (d.started || target);
       if (url.indexOf("delete-container") >= 0) return "deleted container " + (d.deleted || target);
@@ -306,6 +312,8 @@ _DASHBOARD_HTML = """<!doctype html>
     }
 
     function runAction(b) {
+      var confirmation = b.getAttribute("data-confirm");
+      if (confirmation && !window.confirm(confirmation)) return;
       b.disabled = true;
       var label = b.getAttribute("data-label");
       b.textContent = "working\u2026";

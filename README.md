@@ -12,7 +12,7 @@ when the aggregate endpoint is called.
 
 | Check | Reduces | Response shape |
 | --- | --- | --- |
-| `uptime_kuma` | An Uptime Kuma status-page slug | `{"up": N, "down": M, "total": T, "down_monitors": [name, ...]}` |
+| `uptime_kuma` | An Uptime Kuma status-page slug | `{"up": N, "down": M, "total": T, "down_monitors": [name, ...], "down_monitor_details": [{"id": "...", "name": "..."}]}` |
 | `webdav` | A single file's WebDAV last-modified time | `{"result": "OK"\|"STALE", "recent": bool, "timestamp": ..., "age_hours": ..., "threshold_hours": ...}` |
 | `docker_updater` | [docker-updater](https://github.com/liquidguru/docker-updater) `/api/status` | `{"pending_updates": N, "pending_images": [image, ...], "pending_containers": [{"name": ..., "image": ..., "download_size": bytes_or_null}, ...]}` |
 | `docker_containers` | The Docker socket | `{"running": N, "stopped": M, "total": T, "stopped_containers": [name, ...]}` |
@@ -59,6 +59,7 @@ when the aggregate endpoint is called.
 | `POST` | `/actions/purge-stale-allows` | Purge Sando allows whose latest tagged flow activity was over 30 days ago; returns `deleted_count`. |
 | `POST` | `/actions/redeploy-compose` | Pull and redeploy the Portainer Git stack mapped to a container (JSON body `{"container": ...}`); does not force image pulling. |
 | `POST` | `/actions/delete-monitor` | Delete one additional Uptime Kuma v2 monitor (JSON body `{"name": ...}`). |
+| `POST` | `/actions/delete-down-monitor` | Delete one currently down status-page monitor by ID (JSON body `{"monitor_id": ...}`). |
 | `POST` | `/actions/start-container` | Start one stopped container (JSON body `{"name": ...}`). |
 | `POST` | `/actions/restart-container` | Restart one existing container by exact name, keeping its current configuration (JSON body `{"name": ...}`). |
 | `POST` | `/actions/delete-container` | Delete one stopped container (JSON body `{"name": ...}`). |
@@ -74,6 +75,14 @@ heartbeats**, **check for container updates**, **reload local DNS**, **clear DNS
 below the navigation. Clearing heartbeats requires confirmation; purging allows
 starts immediately without a confirmation popup.
 The header also displays the application version in small text beside the app name.
+
+Down monitors have a **delete monitor** button alongside **open**. Deletion requires
+confirmation and permanently removes the monitor and its history, not the monitored
+service or container. The server rechecks that the selected monitor is still down
+on the configured status page before deleting it; recovered or absent monitors are
+rejected. This requires `UPTIME_KUMA_V2_API_BASE_URL` and `UPTIME_KUMA_V2_API_KEY`
+pointing to the same Uptime Kuma instance as the status page. Existing additional-monitor
+deletion remains limited to additional monitors.
 
 **Reload local DNS** requires `MIRENAI_BASE_URL` (for example, `http://mirenai:8000`).
 It fetches all zones using Mirenai's unpaginated `GET /local-zones`, calls
@@ -152,7 +161,7 @@ Example `/summary`:
 {
   "status": "ok",
   "checks": {
-    "uptime_kuma": {"status": "ok", "up": 12, "down": 1, "total": 13, "down_monitors": ["Database"]},
+    "uptime_kuma": {"status": "ok", "up": 12, "down": 1, "total": 13, "down_monitors": ["Database"], "down_monitor_details": [{"id": "2", "name": "Database"}]},
     "status_page_monitors": {"status": "ok", "status_page": "my-status-page", "listed": false, "missing": 1, "unlisted_monitors": [{"id": 7, "name": "New service", "type": "http"}]},
     "webdav": {"status": "ok", "result": "OK", "recent": true, "timestamp": "2026-09-14T08:12:00-04:00", "age_hours": 1.2, "threshold_hours": 24.0},
     "docker_updater": {"status": "ok", "pending_updates": 3, "pending_images": ["nginx:latest", "ghcr.io/owner/app:main", "redis:7"], "pending_containers": [{"name": "web", "image": "nginx:latest", "download_size": 23589887}]},

@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 import requests
 
 from local_monitoring.config import settings
+from local_monitoring.domain import uptime_kuma_v2
 from local_monitoring.domain.errors import CheckError
 
 
@@ -89,4 +90,26 @@ def collect() -> dict[str, Any]:
     # Resolve ids to names only when something is down; fall back to the id.
     names = _fetch_monitor_names(base_url, slug) if down_ids else {}
     down_monitors = [names.get(mid, mid) for mid in down_ids]
-    return {"up": up, "down": total - up, "total": total, "down_monitors": down_monitors}
+    return {
+        "up": up,
+        "down": total - up,
+        "total": total,
+        "down_monitors": down_monitors,
+        "down_monitor_details": [
+            {"id": mid, "name": names.get(mid, mid)} for mid in down_ids
+        ],
+    }
+
+
+def delete_down_monitor(monitor_id: int) -> dict[str, Any]:
+    """Recheck the status page before deleting a selected down monitor by ID."""
+    if not settings.uptime_kuma_v2_api_base_url:
+        raise CheckError("not_configured", "uptime-kuma-v2-api is not configured")
+
+    down = collect()["down_monitor_details"]
+    match = next((monitor for monitor in down if monitor["id"] == str(monitor_id)), None)
+    if match is None:
+        raise CheckError("not_found", f"monitor {monitor_id} is not currently down on the status page")
+
+    uptime_kuma_v2.delete_monitor(monitor_id)
+    return {"deleted": match["name"], "monitor_id": monitor_id}

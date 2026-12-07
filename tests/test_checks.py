@@ -254,6 +254,7 @@ def test_uptime_kuma_counts_up_and_down(monkeypatch: pytest.MonkeyPatch) -> None
         "down": 1,
         "total": 3,
         "down_monitors": ["Database"],
+        "down_monitor_details": [{"id": "2", "name": "Database"}],
     }
 
 
@@ -279,6 +280,7 @@ def test_uptime_kuma_accepts_full_status_page_url_as_slug(
         "down": 0,
         "total": 1,
         "down_monitors": [],
+        "down_monitor_details": [],
     }
     assert requested == [
         "http://uptimekuma.azure.farm:3001/api/status-page/heartbeat/allstatus"
@@ -1542,6 +1544,110 @@ def test_action_delete_monitor_endpoint(client: TestApp, monkeypatch: pytest.Mon
     resp = client.post_json("/actions/delete-monitor", {"name": "HOME HTTP ROUTERUI"})
     assert resp.status_code == 200
     assert resp.json == {"status": "ok", "deleted": "HOME HTTP ROUTERUI", "monitor_id": 9}
+
+
+@pytest.mark.parametrize("status", [0, 2, 3])
+def test_delete_down_monitor_uses_id_and_live_status(
+    client: TestApp, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    deleted: list[tuple[str, dict[str, Any]]] = []
+
+    def fake_get(url: str, **kwargs: Any) -> _FakeResponse:
+        if "/heartbeat/" in url:
+            return _FakeResponse(
+                200, {"heartbeatList": {"2": [{"status": 1}, {"status": status}],
+                                        "3": [{"status": 1}]}}
+            )
+        return _FakeResponse(200, {"publicGroupList": [{"monitorList": [
+            {"id": 2, "name": "Database"}, {"id": 3, "name": "Database"}
+        ]}]})
+
+    def fake_delete(url: str, **kwargs: Any) -> _FakeResponse:
+        deleted.append((url, kwargs))
+        return _FakeResponse(200, {"ok": True})
+
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_base_url", "http://kuma")
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_slug", "mine")
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_v2_api_base_url", "http://kuma-v2/")
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_v2_api_key", "test-key")
+    monkeypatch.setattr(uptime_kuma.settings, "allowed_additional_monitors", "Database")
+    monkeypatch.setattr(requests, "get", fake_get)
+    monkeypatch.setattr(requests, "delete", fake_delete)
+
+    result = client.post_json("/actions/delete-down-monitor", {"monitor_id": "2"})
+
+    assert result.json == {"status": "ok", "deleted": "Database", "monitor_id": 2}
+    assert deleted == [("http://kuma-v2/v1/monitors/2", {
+        "headers": {"X-API-Key": "test-key"},
+        "timeout": uptime_kuma.settings.http_timeout_seconds,
+    })]
+
+
+@pytest.mark.parametrize("beats", [[{"status": 0}, {"status": 1}], [], None])
+def test_delete_down_monitor_rejects_recovered_or_absent_monitor(
+    client: TestApp, monkeypatch: pytest.MonkeyPatch, beats: list[dict[str, int]] | None
+) -> None:
+    deleted: list[str] = []
+    heartbeats = {"2": beats} if beats is not None else {}
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_base_url", "http://kuma")
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_slug", "mine")
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_v2_api_base_url", "http://kuma-v2")
+    monkeypatch.setattr(
+        requests, "get", lambda *a, **k: _FakeResponse(200, {"heartbeatList": heartbeats})
+    )
+    monkeypatch.setattr(requests, "delete", lambda url, **k: deleted.append(url))
+
+    result = client.post_json("/actions/delete-down-monitor", {"monitor_id": 2}, status=503)
+
+    assert result.json["code"] == "not_found"
+    assert deleted == []
+
+
+@pytest.mark.parametrize("body", [{}, {"monitor_id": "bad"}, {"monitor_id": 0}, {"monitor_id": -2}])
+def test_delete_down_monitor_rejects_invalid_id(client: TestApp, body: dict[str, Any]) -> None:
+    result = client.post_json("/actions/delete-down-monitor", body, status=400)
+    assert result.json["code"] == "invalid_request"
+
+
+@pytest.mark.parametrize("failure", ["not_configured", "heartbeat", "delete_http", "delete_network"])
+def test_delete_down_monitor_reports_failures(
+    client: TestApp, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    deleted: list[str] = []
+
+    def fake_get(url: str, **kwargs: Any) -> _FakeResponse:
+        if "/heartbeat/" in url:
+            return _FakeResponse(502 if failure == "heartbeat" else 200, {
+                "heartbeatList": {"2": [{"status": 0}]}
+            })
+        return _FakeResponse(200, {"publicGroupList": []})
+
+    def fake_delete(url: str, **kwargs: Any) -> _FakeResponse:
+        deleted.append(url)
+        if failure == "delete_network":
+            raise requests.ConnectionError("offline")
+        return _FakeResponse(502)
+
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_base_url", "http://kuma")
+    monkeypatch.setattr(uptime_kuma.settings, "uptime_kuma_slug", "mine")
+    monkeypatch.setattr(
+        uptime_kuma.settings, "uptime_kuma_v2_api_base_url",
+        "" if failure == "not_configured" else "http://kuma-v2"
+    )
+    monkeypatch.setattr(requests, "get", fake_get)
+    monkeypatch.setattr(requests, "delete", fake_delete)
+
+    result = client.post_json("/actions/delete-down-monitor", {"monitor_id": 2}, status=503)
+
+    expected_code = {
+        "not_configured": "not_configured", "heartbeat": "upstream_error",
+        "delete_http": "upstream_error", "delete_network": "upstream_unreachable",
+    }[failure]
+    assert result.json["code"] == expected_code
+    assert len(deleted) == (1 if failure.startswith("delete_") else 0)
+    if failure.startswith("delete_"):
+        # A missing display name must not prevent deletion by the heartbeat ID.
+        assert deleted == ["http://kuma-v2/v1/monitors/2"]
 
 
 def test_docker_containers_start_container_starts_stopped(
